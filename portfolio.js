@@ -69,6 +69,8 @@ const projects = [
     role: 'Game design and development',
     tools: 'Gameplay prototyping',
     detail: 'A midair axe strike knocks a rider off a drake. Once the player mounts it, the same attack button sends a burst of flame across the road. Keeping that input consistent lets the player discover the new ability while moving.',
+    trailer: '448k-trailer.mp4',
+    poster: '448k-trailer-poster.webp',
     gallery: true,
     imageAlt: '448K montage showing green monochrome action and racing gameplay, a vintage CRT, and the title screen.',
     recent: true,
