@@ -118,6 +118,7 @@ const projects = [
   },
 ];
 
+const main = document.querySelector('main');
 const grid = document.querySelector('#project-grid');
 const template = document.querySelector('#project-card-template');
 const dialog = document.querySelector('#project-dialog');
@@ -138,6 +139,28 @@ function asset(filename) {
   return `assets/${filename}`;
 }
 
+function addInlineTrailer(cover, project) {
+  const playButton = element('button', '', 'card-play');
+  playButton.type = 'button';
+  playButton.setAttribute('aria-label', `Play ${project.title} trailer`);
+  const label = element('span', '', 'card-play-label');
+  const icon = element('span', '', 'play-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  label.append(icon, 'Play trailer');
+  playButton.append(label);
+  playButton.addEventListener('click', () => {
+    const video = projectVideo(project);
+    cover.replaceChildren(video);
+    video.focus({ preventScroll: true });
+    video.play().catch(() => {});
+  });
+  cover.append(playButton);
+}
+
+const featuredCover = document.querySelector('[data-trailer-project]');
+const featuredProject = projects.find(({ id }) => id === featuredCover?.dataset.trailerProject);
+if (featuredProject?.trailer) addInlineTrailer(featuredCover, featuredProject);
+
 for (const project of projects) {
   const card = template.content.firstElementChild.cloneNode(true);
   card.dataset.project = project.id;
@@ -149,8 +172,13 @@ for (const project of projects) {
   link.setAttribute('aria-label', `View ${project.title} project details`);
   link.setAttribute('aria-haspopup', 'dialog');
 
-  card.querySelector('.project-cover').classList.add(project.id);
-  card.querySelector('img').src = asset(`${project.id}.webp`);
+  const cover = card.querySelector('.project-cover');
+  cover.classList.add(project.id);
+  cover.querySelector('img').src = asset(`${project.id}.webp`);
+  if (project.trailer) {
+    addInlineTrailer(cover, project);
+    card.prepend(cover);
+  }
   card.querySelector('.project-meta').textContent = project.trailer ? `${project.meta} · Trailer` : project.meta;
   card.querySelector('.project-title').textContent = project.title;
   card.querySelector('.project-summary').textContent = project.summary;
@@ -166,7 +194,8 @@ function setFilter(filter) {
   let visible = 0;
   for (const card of grid.children) {
     card.hidden = filter !== 'all' && card.dataset[filter] !== 'true';
-    if (!card.hidden) visible += 1;
+    if (card.hidden) card.querySelector('video')?.pause();
+    else visible += 1;
   }
   status.textContent = `${visible} ${visible === 1 ? 'project' : 'projects'} shown`;
 }
@@ -175,6 +204,14 @@ for (const button of filters) {
   button.addEventListener('click', () => setFilter(button.dataset.filter));
 }
 
+function pauseCardTrailers(except) {
+  for (const video of main.querySelectorAll('video')) {
+    if (video !== except) video.pause();
+  }
+}
+
+main.addEventListener('play', (event) => pauseCardTrailers(event.target), true);
+
 function projectImage(project) {
   const image = element('img');
   image.src = asset(`${project.id}${project.gallery ? '-gallery' : ''}.webp`);
@@ -182,13 +219,7 @@ function projectImage(project) {
   return image;
 }
 
-function projectMedia(project) {
-  const media = element('div', '', `dialog-media ${project.id}`);
-  if (!project.trailer) {
-    media.append(projectImage(project));
-    return media;
-  }
-
+function projectVideo(project) {
   const video = element('video');
   video.controls = true;
   video.playsInline = true;
@@ -196,7 +227,12 @@ function projectMedia(project) {
   video.poster = asset(project.poster);
   video.src = asset(project.trailer);
   video.setAttribute('aria-label', `${project.title} gameplay trailer`);
-  media.append(video);
+  return video;
+}
+
+function projectMedia(project) {
+  const media = element('div', '', `dialog-media ${project.id}`);
+  media.append(project.trailer ? projectVideo(project) : projectImage(project));
   return media;
 }
 
@@ -232,6 +268,7 @@ function showProject(project) {
     copy.append(gallery);
   }
 
+  pauseCardTrailers();
   detail.querySelector('video')?.pause();
   detail.replaceChildren(projectMedia(project), copy);
   if (!dialog.open) dialog.showModal();
